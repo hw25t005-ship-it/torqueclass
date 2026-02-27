@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>돌림힘 실험 시뮬레이터</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --border: #2e3347;
+    --accent: #4ade80;
+    --accent2: #60a5fa;
+    --warn: #f87171;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --wood: #c8902e;
+    --wood-dark: #8b5e1a;
+    --plank: #d4a857;
+    --plank-shadow: #a07830;
+    --fulcrum: #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 800px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .control-group label {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .block-selector {
+    display: flex;
+    gap: 8px;
+  }
+
+  .block-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .block-btn:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .block-btn.active {
+    border-color: var(--accent);
+    background: rgba(74, 222, 128, 0.1);
+    color: var(--accent);
+  }
+
+  .info-badge {
+    background: rgba(74, 222, 128, 0.08);
+    border: 1px solid rgba(74, 222, 128, 0.2);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 0.8rem;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Simulation canvas area */
+  .sim-wrapper {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .sim-wrapper:active { cursor: grabbing; }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .torque-badge {
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-family: 'Space Mono', monospace;
+    border: 1px solid;
+  }
+
+  .torque-left { border-color: var(--accent2); color: var(--accent2); background: rgba(96,165,250,0.08); }
+  .torque-right { border-color: var(--accent); color: var(--accent); background: rgba(74,222,128,0.08); }
+
+  .balance-badge {
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    border: 1px solid;
+    transition: all 0.3s;
+  }
+
+  .balanced { border-color: var(--accent); color: var(--accent); background: rgba(74,222,128,0.15); }
+  .unbalanced { border-color: var(--warn); color: var(--warn); background: rgba(248,113,113,0.10); }
+
+  .drag-hint {
+    font-size: 0.8rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--text);
+    margin-left: auto;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(46,51,71,0.5);
+  }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+  }
+
+  th {
+    background: rgba(46, 51, 71, 0.8);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 10px 14px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th:first-child { border-radius: 8px 0 0 0; }
+  th:last-child { border-radius: 0 8px 0 0; }
+
+  td {
+    padding: 10px 14px;
+    text-align: center;
+    border-bottom: 1px solid rgba(46,51,71,0.5);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+
+  tr.row-filled td { color: var(--text); }
+  tr.row-active td { background: rgba(74, 222, 128, 0.05); color: var(--accent); }
+
+  .record-btn {
+    padding: 7px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: rgba(74,222,128,0.1);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .record-btn:hover:not(:disabled) {
+    background: rgba(74,222,128,0.2);
+  }
+
+  .record-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .reset-btn {
+    padding: 7px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .reset-btn:hover { border-color: var(--warn); color: var(--warn); }
+
+  .table-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    justify-content: flex-end;
+  }
+</style>
+</head>
+<body>
+
+<h1>⚖ 돌림힘 실험 시뮬레이터</h1>
+<p class="subtitle">오른쪽 나무 도막을 드래그해 수평을 맞춰보세요</p>
+
+<!-- Controls -->
+<div class="card">
+  <div class="card-title">실험 설정</div>
+  <div class="controls">
+    <div class="control-group">
+      <label>오른쪽 나무 도막 개수</label>
+      <div class="block-selector">
+        <button class="block-btn active" data-n="1">1</button>
+        <button class="block-btn" data-n="2">2</button>
+        <button class="block-btn" data-n="3">3</button>
+      </div>
+    </div>
+    <div class="info-badge">왼쪽 고정: 10 N × 0.2 m = 2.0 N·m</div>
+    <div class="info-badge" id="right-force-badge">오른쪽 힘: 10 N</div>
+  </div>
+</div>
+
+<!-- Simulation -->
+<div class="card">
+  <div class="card-title">지레 시뮬레이션</div>
+  <div class="sim-wrapper">
+    <canvas id="lever-canvas"></canvas>
+  </div>
+  <div class="status-bar">
+    <span class="torque-badge torque-left" id="torque-left-badge">왼쪽: 2.00 N·m</span>
+    <span class="torque-badge torque-right" id="torque-right-badge">오른쪽: — N·m</span>
+    <span class="balance-badge unbalanced" id="balance-badge">불균형</span>
+    <span class="drag-hint" id="distance-badge">받침점 거리: — m</span>
+  </div>
+</div>
+
+<!-- Data Table -->
+<div class="card">
+  <div class="card-title">실험 기록표</div>
+  <table>
+    <thead>
+      <tr>
+        <th>나무 도막 개수 (개)</th>
+        <th>나무 도막 무게 (N)</th>
+        <th>나무 도막 중심까지의 거리 (m)</th>
+        <th>무게 × 거리 (N·m)</th>
+      </tr>
+    </thead>
+    <tbody id="data-table-body">
+      <tr id="row-1"><td>1</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr id="row-2"><td>2</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr id="row-3"><td>3</td><td>—</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <div class="table-actions">
+    <button class="reset-btn" id="reset-btn">초기화</button>
+    <button class="record-btn" id="record-btn" disabled>수평 달성시 기록</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('lever-canvas');
+const ctx = canvas.getContext('2d');
+
+// State
+let rightCount = 1;
+let rightBlockX = 0; // position in meters from fulcrum (positive = right)
+let isDragging = false;
+let dragStartX = 0;
+let dragStartPos = 0;
+
+// Constants (meters)
+const LEFT_DIST = 0.2;
+const BLOCK_WEIGHT = 10;
+const LEFT_TORQUE = BLOCK_WEIGHT * LEFT_DIST; // 2 Nm
+
+// Recorded data
+const tableData = { 1: null, 2: null, 3: null };
+
+// Canvas logical size
+const W = 800, H = 280;
+
+// Drawing constants
+const FULCRUM_X = W / 2;
+const FULCRUM_Y = 180;
+const PLANK_Y = 140;
+const PLANK_H = 18;
+const PLANK_W = 700;
+const BLOCK_W = 44;
+const BLOCK_H = 36;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  draw();
+}
+
+// Convert meters to canvas pixels (relative to fulcrum)
+function meterToPixel(m) {
+  // scale: PLANK_W/2 pixels = max reach (0.5m visible)
+  const scale = (PLANK_W / 2) / 0.5;
+  return m * scale;
+}
+
+function pixelToMeter(px) {
+  const scale = (PLANK_W / 2) / 0.5;
+  return px / scale;
+}
+
+function getTiltAngle() {
+  const rightTorque = BLOCK_WEIGHT * rightCount * Math.abs(rightBlockX);
+  const diff = rightTorque - LEFT_TORQUE;
+  // max tilt ~15 degrees
+  const maxDiff = 3;
+  const angle = Math.max(-15, Math.min(15, (diff / maxDiff) * 15));
+  return angle * (Math.PI / 180);
+}
+
+function isBalanced() {
+  const rightTorque = BLOCK_WEIGHT * rightCount * Math.abs(rightBlockX);
+  return Math.abs(rightTorque - LEFT_TORQUE) < 0.05;
+}
+
+function draw() {
+  const rect = canvas.getBoundingClientRect();
+  const cw = rect.width, ch = rect.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const scaleX = cw / W;
+  const scaleY = ch / H;
+
+  ctx.save();
+  ctx.scale(scaleX, scaleY);
+
+  const angle = getTiltAngle();
+  const fx = FULCRUM_X;
+  const fy = FULCRUM_Y;
+
+  // Draw fulcrum (triangle)
+  ctx.save();
+  ctx.translate(fx, fy);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-30, 50);
+  ctx.lineTo(30, 50);
+  ctx.closePath();
+  const fGrad = ctx.createLinearGradient(0, 0, 0, 50);
+  fGrad.addColorStop(0, '#94a3b8');
+  fGrad.addColorStop(1, '#475569');
+  ctx.fillStyle = fGrad;
+  ctx.fill();
+  // base
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(-40, 50, 80, 10);
+  ctx.restore();
+
+  // Draw plank (rotated around fulcrum)
+  ctx.save();
+  ctx.translate(fx, fy);
+  ctx.rotate(angle);
+
+  // Plank shadow
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 6;
+
+  // Plank gradient
+  const pGrad = ctx.createLinearGradient(0, -PLANK_H/2, 0, PLANK_H/2);
+  pGrad.addColorStop(0, '#e8b84b');
+  pGrad.addColorStop(0.5, '#d4a857');
+  pGrad.addColorStop(1, '#a07830');
+  ctx.fillStyle = pGrad;
+  ctx.beginPath();
+  ctx.roundRect(-PLANK_W/2, -PLANK_H/2, PLANK_W, PLANK_H, 4);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Plank edge line
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-PLANK_W/2 + 10, -PLANK_H/2 + 3);
+  ctx.lineTo(PLANK_W/2 - 10, -PLANK_H/2 + 3);
+  ctx.stroke();
+
+  // Distance markers on plank
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1;
+  for (let d = -0.4; d <= 0.4; d += 0.1) {
+    const px = meterToPixel(d);
+    ctx.beginPath();
+    ctx.moveTo(px, -PLANK_H/2);
+    ctx.lineTo(px, -PLANK_H/2 + 6);
+    ctx.stroke();
+  }
+
+  // Fulcrum point marker
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fill();
+
+  // Left block (fixed)
+  const lx = -meterToPixel(LEFT_DIST);
+  const ly = -PLANK_H/2 - BLOCK_H;
+  drawBlock(ctx, lx, ly, BLOCK_W, BLOCK_H, 1, '#60a5fa', true);
+
+  // Left distance label
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = '500 11px Noto Sans KR';
+  ctx.textAlign = 'center';
+  ctx.fillText('0.2 m', lx, ly - 6);
+
+  // Right block
+  const rx = meterToPixel(Math.max(0.01, rightBlockX));
+  const ry = -PLANK_H/2 - BLOCK_H * rightCount;
+  drawBlock(ctx, rx, ry, BLOCK_W, BLOCK_H * rightCount, rightCount, '#4ade80', false);
+
+  // Right distance label
+  if (rightBlockX > 0) {
+    const distLabel = Math.abs(rightBlockX).toFixed(2) + ' m';
+    ctx.fillStyle = isBalanced() ? '#4ade80' : '#94a3b8';
+    ctx.font = '500 11px Noto Sans KR';
+    ctx.textAlign = 'center';
+    ctx.fillText(distLabel, rx, ry - 6);
+
+    // Distance line
+    ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, PLANK_H/2 + 8);
+    ctx.lineTo(rx, PLANK_H/2 + 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // arrows
+    const ay = PLANK_H/2 + 8;
+    ctx.fillStyle = 'rgba(148,163,184,0.6)';
+    ctx.beginPath(); ctx.moveTo(4, ay-3); ctx.lineTo(4, ay+3); ctx.lineTo(12, ay); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(rx-4, ay-3); ctx.lineTo(rx-4, ay+3); ctx.lineTo(rx-12, ay); ctx.closePath(); ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Balance glow effect
+  if (isBalanced()) {
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(74,222,128,0.4)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawBlock(ctx, cx, topY, bw, totalH, count, color, isLeft) {
+  const segments = count;
+  const segH = totalH / segments;
+  for (let i = 0; i < segments; i++) {
+    const sy = topY + i * segH;
+    const grad = ctx.createLinearGradient(cx - bw/2, 0, cx + bw/2, 0);
+    if (isLeft) {
+      grad.addColorStop(0, '#3b82f6');
+      grad.addColorStop(0.5, '#60a5fa');
+      grad.addColorStop(1, '#2563eb');
+    } else {
+      grad.addColorStop(0, '#16a34a');
+      grad.addColorStop(0.5, '#4ade80');
+      grad.addColorStop(1, '#15803d');
+    }
+    ctx.shadowColor = isLeft ? 'rgba(96,165,250,0.5)' : 'rgba(74,222,128,0.5)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(cx - bw/2, sy + 1, bw, segH - 2, 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(cx - bw/2 + 4, sy + 4, bw - 8, 4);
+  }
+  // outline
+  ctx.strokeStyle = isLeft ? 'rgba(147,197,253,0.5)' : 'rgba(134,239,172,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(cx - bw/2, topY + 1, bw, totalH - 2, 3);
+  ctx.stroke();
+}
+
+function updateUI() {
+  const force = BLOCK_WEIGHT * rightCount;
+  document.getElementById('right-force-badge').textContent = `오른쪽 힘: ${force} N`;
+
+  const rightTorque = force * Math.abs(rightBlockX);
+  document.getElementById('torque-left-badge').textContent = `왼쪽: ${LEFT_TORQUE.toFixed(2)} N·m`;
+  document.getElementById('torque-right-badge').textContent = rightBlockX > 0
+    ? `오른쪽: ${rightTorque.toFixed(2)} N·m`
+    : `오른쪽: — N·m`;
+
+  const balanced = isBalanced();
+  const badge = document.getElementById('balance-badge');
+  badge.textContent = balanced ? '⚖ 수평!' : '불균형';
+  badge.className = 'balance-badge ' + (balanced ? 'balanced' : 'unbalanced');
+
+  document.getElementById('distance-badge').textContent = rightBlockX > 0
+    ? `받침점 거리: ${Math.abs(rightBlockX).toFixed(3)} m`
+    : '받침점 거리: — m';
+
+  const recordBtn = document.getElementById('record-btn');
+  recordBtn.disabled = !balanced;
+  if (balanced) {
+    recordBtn.textContent = `✓ ${rightCount}개 기록하기`;
+  } else {
+    recordBtn.textContent = '수평 달성시 기록';
+  }
+}
+
+// Event handlers
+document.querySelectorAll('.block-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.block-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    rightCount = parseInt(btn.dataset.n);
+    rightBlockX = 0;
+    updateUI();
+    draw();
+  });
+});
+
+function getCanvasX(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  return clientX - rect.left;
+}
+
+function isOverRightBlock(canvasX) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = rect.width / W;
+  const fx = FULCRUM_X * scaleX;
+  const rx = fx + meterToPixel(Math.max(0.01, rightBlockX)) * scaleX;
+  const bw = BLOCK_W * scaleX;
+  return Math.abs(canvasX - rx) < bw * 0.8;
+}
+
+canvas.addEventListener('mousedown', startDrag);
+canvas.addEventListener('touchstart', startDrag, { passive: true });
+
+function startDrag(e) {
+  const cx = getCanvasX(e);
+  isDragging = true;
+  dragStartX = cx;
+  dragStartPos = rightBlockX;
+}
+
+window.addEventListener('mousemove', onDrag);
+window.addEventListener('touchmove', onDrag, { passive: true });
+
+function onDrag(e) {
+  if (!isDragging) return;
+  const cx = getCanvasX(e);
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = rect.width / W;
+  const dx = (cx - dragStartX) / scaleX;
+  const dm = pixelToMeter(dx);
+  rightBlockX = Math.max(0.01, Math.min(0.5, dragStartPos + dm));
+  draw();
+  updateUI();
+}
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('touchend', () => { isDragging = false; });
+
+// Record
+document.getElementById('record-btn').addEventListener('click', () => {
+  if (!isBalanced()) return;
+  const dist = Math.abs(rightBlockX);
+  const force = BLOCK_WEIGHT * rightCount;
+  const torque = force * dist;
+  tableData[rightCount] = { count: rightCount, force, dist, torque };
+  updateTable();
+  
+  // Move to next unrecorded
+  for (let n = 1; n <= 3; n++) {
+    if (!tableData[n]) {
+      document.querySelectorAll('.block-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.block-btn[data-n="${n}"]`).classList.add('active');
+      rightCount = n;
+      rightBlockX = 0;
+      break;
+    }
+  }
+  updateUI();
+  draw();
+});
+
+function updateTable() {
+  for (let n = 1; n <= 3; n++) {
+    const row = document.getElementById(`row-${n}`);
+    const d = tableData[n];
+    if (d) {
+      row.innerHTML = `<td>${d.count}</td><td>${d.force}</td><td>${d.dist.toFixed(3)}</td><td>${d.torque.toFixed(2)}</td>`;
+      row.className = 'row-filled';
+    } else {
+      row.innerHTML = `<td>${n}</td><td>—</td><td>—</td><td>—</td>`;
+      row.className = '';
+    }
+  }
+}
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  for (let n = 1; n <= 3; n++) tableData[n] = null;
+  updateTable();
+  rightCount = 1;
+  rightBlockX = 0;
+  document.querySelectorAll('.block-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.block-btn[data-n="1"]').classList.add('active');
+  updateUI();
+  draw();
+});
+
+// Init
+window.addEventListener('resize', resize);
+resize();
+updateUI();
+</script>
+</body>
+</html>
